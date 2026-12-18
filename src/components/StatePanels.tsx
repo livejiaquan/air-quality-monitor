@@ -2,10 +2,10 @@ import { AlertTriangle, RefreshCw } from 'lucide-react';
 
 export function LoadingDashboard() {
   return (
-    <main id="main-content" role="status" aria-live="polite" className="mx-auto max-w-[1200px] space-y-6 px-4 py-6 sm:px-6">
+    <main id="main-content" role="status" aria-live="polite" className="mx-auto max-w-[1024px] space-y-6 px-4 pb-12 pt-6 sm:px-6 sm:pt-8">
       <p className="sr-only">正在載入空氣品質資料</p>
-      <div className="h-72 animate-pulse rounded-card bg-sunken" />
-      <div className="h-[28rem] animate-pulse rounded-card bg-sunken" />
+      <div aria-hidden="true" className="h-72 animate-pulse rounded-card bg-surface ring-1 ring-line motion-reduce:animate-none" />
+      <div aria-hidden="true" className="h-[436px] animate-pulse rounded-card bg-surface ring-1 ring-line motion-reduce:animate-none" />
     </main>
   );
 }

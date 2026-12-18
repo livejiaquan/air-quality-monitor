@@ -61,7 +61,7 @@ export function StationHero({ dataset, station, isDefault }: StationHeroProps) {
           {station.county}
           {isDefault && <span className="ml-2 inline-block whitespace-nowrap rounded-full bg-surface px-2 text-sm font-semibold ring-1 ring-line">預設測站</span>}
         </span>
-        <span aria-hidden="true">·</span>
+        <span aria-hidden="true" className="hidden sm:inline">·</span>
         <FreshnessLabel large publishTimeISO={station.publishTimeISO} hoursSinceUpdate={station.hoursSinceUpdate} hasFutureTimestamp={station.hasFutureTimestamp} />
       </div>
 

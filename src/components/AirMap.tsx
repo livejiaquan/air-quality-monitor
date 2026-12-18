@@ -91,6 +91,9 @@ export function AirMap({ stations, selectedId, canShowCurrent, onSelect }: AirMa
       minZoom: 6,
       maxZoom: 13,
       scrollWheelZoom: false,
+      // Touch: one finger scrolls the page, two fingers pan/zoom the map (pinch still pans),
+      // so a tall map never traps the scroll. Mouse users drag as before.
+      dragging: !L.Browser.mobile,
       attributionControl: true
     });
     map.fitBounds(TAIWAN_BOUNDS, { padding: [8, 8] });
@@ -130,5 +133,12 @@ export function AirMap({ stations, selectedId, canShowCurrent, onSelect }: AirMa
     if (!map.getBounds().pad(-0.15).contains(point)) map.panTo(point, { animate: true });
   }, [selectedId, stations]);
 
-  return <div ref={containerRef} className="h-full w-full" role="region" aria-label="全台測站 AQI 地圖；可用下方列表瀏覽相同資料" />;
+  return (
+    <>
+      <div ref={containerRef} className="h-full w-full" role="region" aria-label="全台測站 AQI 地圖；可用下方列表瀏覽相同資料" />
+      <p className="pointer-events-none absolute bottom-8 left-3 z-[500] hidden rounded-full bg-surface/90 px-3 py-1 text-sm text-muted ring-1 ring-line [@media(pointer:coarse)]:block">
+        雙指移動或縮放地圖
+      </p>
+    </>
+  );
 }
