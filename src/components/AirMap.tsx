@@ -1,7 +1,7 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import './air-map.css';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AqiStationRecord } from '../lib/aqi';
 import { AQI_SWATCHES } from '../lib/palette';
 import { selectVisiblePins } from '../lib/pinLayout';
@@ -25,6 +25,9 @@ const PIN_BOX = { width: 36, height: 24, gap: 4 };
 const COMPACT_PIN_BOX = { width: 32, height: 20, gap: 4 };
 
 type MarkerState = Pick<AirMapProps, 'stations' | 'selectedId' | 'canShowCurrent'>;
+
+// One definition for both the gesture hint and disabling one-finger drag.
+const isCoarsePointer = () => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
 
 export function AirMap({ stations, selectedId, canShowCurrent, onSelect }: AirMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -93,7 +96,7 @@ export function AirMap({ stations, selectedId, canShowCurrent, onSelect }: AirMa
       scrollWheelZoom: false,
       // Touch: one finger scrolls the page, two fingers pan/zoom the map (pinch still pans),
       // so a tall map never traps the scroll. Mouse users drag as before.
-      dragging: !L.Browser.mobile,
+      dragging: !isCoarsePointer(),
       attributionControl: true
     });
     map.fitBounds(TAIWAN_BOUNDS, { padding: [8, 8] });
@@ -133,12 +136,16 @@ export function AirMap({ stations, selectedId, canShowCurrent, onSelect }: AirMa
     if (!map.getBounds().pad(-0.15).contains(point)) map.panTo(point, { animate: true });
   }, [selectedId, stations]);
 
+  const [coarse] = useState(isCoarsePointer);
+
   return (
     <>
       <div ref={containerRef} className="h-full w-full" role="region" aria-label="全台測站 AQI 地圖；可用下方列表瀏覽相同資料" />
-      <p className="pointer-events-none absolute bottom-8 left-3 z-[500] hidden rounded-full bg-surface/90 px-3 py-1 text-sm text-muted ring-1 ring-line [@media(pointer:coarse)]:block">
+      {coarse && (
+      <p className="pointer-events-none absolute bottom-8 left-3 z-[500] rounded-full bg-surface/90 px-3 py-1 text-sm text-muted ring-1 ring-line">
         雙指移動或縮放地圖
       </p>
+      )}
     </>
   );
 }

@@ -163,7 +163,7 @@ function Dashboard({ dataset, refreshError }: DashboardProps) {
   const statusMessages = useMemo(() => {
     const messages: string[] = [];
 
-    if (dataset.source.kind !== 'official-cache') {
+    if (dataset.source.kind !== 'official-cache' && records.length > 0) {
       messages.push('目前是範例或備援資料，只供介面展示；本站不會用這些資料提供現在的健康或活動結論。');
     }
     // Only the > 24 h case earns a top note; aging and
