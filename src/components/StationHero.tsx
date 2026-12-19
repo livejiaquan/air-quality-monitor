@@ -4,7 +4,8 @@ import { getFreshnessTier, type AqiDataset, type AqiStationRecord } from '../lib
 import { formatNumber } from '../lib/format';
 import { AQI_SWATCHES } from '../lib/palette';
 import { AqiScale } from './AqiScale';
-import { FreshnessLabel, OFFICIAL_MONITOR_URL, OfficialSourceNote } from './FreshnessLabel';
+import { Chip } from './Chip';
+import { FreshnessLabel, OfficialSourceNote } from './FreshnessLabel';
 
 type StationHeroProps = {
   dataset: AqiDataset;
@@ -50,16 +51,20 @@ export function StationHero({ dataset, station, isDefault }: StationHeroProps) {
   return (
     <section aria-labelledby="hero-heading" aria-live="polite">
       {/* Page intro: breadcrumb, 36px title, 18px subtitle. */}
-      <nav aria-label="位置" className="text-center text-sm text-faint sm:text-left">
+      <nav aria-label="位置" className="text-sm text-faint">
         臺灣 / {station.county} / <span className="font-bold text-muted">{station.stationName}</span>
       </nav>
-      <h1 id="hero-heading" className="mt-4 text-center text-2xl font-bold tracking-tight sm:text-left sm:text-3xl">
+      <h1 id="hero-heading" className="mt-4 text-2xl font-bold tracking-tight sm:text-3xl">
         {station.stationName}站的空氣品質
       </h1>
-      <div className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm text-muted sm:justify-start sm:text-lg">
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted sm:text-lg">
         <span>
           {station.county}
-          {isDefault && <span className="ml-2 inline-block whitespace-nowrap rounded-full bg-surface px-2 text-sm font-semibold ring-1 ring-line">預設測站</span>}
+          {isDefault && (
+            <span className="ml-2 align-middle">
+              <Chip>預設測站</Chip>
+            </span>
+          )}
         </span>
         <span aria-hidden="true" className="hidden sm:inline">·</span>
         <FreshnessLabel large publishTimeISO={station.publishTimeISO} hoursSinceUpdate={station.hoursSinceUpdate} hasFutureTimestamp={station.hasFutureTimestamp} />
@@ -90,9 +95,7 @@ export function StationHero({ dataset, station, isDefault }: StationHeroProps) {
           <div className="mt-6 lg:mt-auto lg:pt-6">
             <AqiScale aqi={canAdvise ? station.aqi : null} />
           </div>
-          <div className="mt-4">
-            <OfficialSourceNote tier={tier} />
-          </div>
+          <OfficialSourceNote tier={tier} />
         </div>
 
         <div className="space-y-4 rounded-card bg-surface p-4 ring-1 ring-line sm:p-6">
@@ -109,16 +112,7 @@ export function StationHero({ dataset, station, isDefault }: StationHeroProps) {
                 活動建議需要較新的資料
               </p>
               <p className="mt-1 text-muted">
-                {official
-                  ? station.hasFutureTimestamp
-                    ? '這筆資料的發布時間異常，暫不提供活動建議。'
-                    : '這是 24 小時前的資料，不適合判斷現在的活動。'
-                  : '這是展示資料，不提供活動建議。'}
-                最新數據請見
-                <a className="font-semibold text-accent underline underline-offset-2" href={OFFICIAL_MONITOR_URL} target="_blank" rel="noreferrer">
-                  環境部空氣品質監測網
-                </a>
-                。
+                {official ? (station.hasFutureTimestamp ? '這筆資料的發布時間異常，暫不提供。' : '資料超過 24 小時，暫不提供。') : '展示資料，不提供活動建議。'}
               </p>
             </div>
           )}

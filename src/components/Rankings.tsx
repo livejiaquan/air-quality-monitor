@@ -25,14 +25,14 @@ export function Rankings({ stations, onSelect }: RankingsProps) {
 function RankingCard({ title, subtitle, stations, onSelect }: { title: string; subtitle: string } & RankingsProps) {
   return (
     <section className="rounded-card bg-surface p-4 ring-1 ring-line sm:p-6">
-      <h2 className="text-base font-bold">{title}</h2>
+      <h2 className="text-lg font-bold">{title}</h2>
       <p className="text-sm text-muted">{subtitle}</p>
       <table className="mt-4 w-full text-base">
         <thead>
           <tr className="text-left text-sm text-muted">
             <th scope="col" className="w-8 pb-2 font-normal">#</th>
+            <th scope="col" className="w-16 pb-2 font-normal">AQI</th>
             <th scope="col" className="pb-2 font-normal">測站</th>
-            <th scope="col" className="pb-2 text-right font-normal">AQI</th>
           </tr>
         </thead>
         <tbody>
@@ -42,15 +42,15 @@ function RankingCard({ title, subtitle, stations, onSelect }: { title: string; s
               <tr key={station.siteId} className="border-t border-line">
                 <td className="tabular py-2 text-muted">{index + 1}</td>
                 <td className="py-2">
+                  <span className="tabular inline-block min-w-12 rounded-lg px-2 text-center text-sm font-bold leading-6" style={{ background: swatch.fill, color: swatch.ink }}>
+                    {station.aqi}
+                  </span>
+                </td>
+                <td className="py-2">
                   <button type="button" onClick={() => onSelect(station)} className="min-h-11 text-left hover:underline">
                     {station.stationName}
                     <span className="ml-2 text-sm text-muted">{station.county}</span>
                   </button>
-                </td>
-                <td className="py-2 text-right">
-                  <span className="tabular inline-block min-w-12 rounded px-2 text-center text-sm font-bold leading-6" style={{ background: swatch.fill, color: swatch.ink }}>
-                    {station.aqi}
-                  </span>
                 </td>
               </tr>
             );

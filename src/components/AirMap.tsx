@@ -99,7 +99,8 @@ export function AirMap({ stations, selectedId, canShowCurrent, onSelect }: AirMa
       dragging: !isCoarsePointer(),
       attributionControl: true
     });
-    map.fitBounds(TAIWAN_BOUNDS, { padding: [8, 8] });
+    // Extra room at the bottom so the southernmost pin clears the attribution bar.
+    map.fitBounds(TAIWAN_BOUNDS, { paddingTopLeft: [8, 8], paddingBottomRight: [8, 44] });
     map.attributionControl.setPrefix(false);
     L.tileLayer(TILE_URL, { attribution: TILE_ATTRIBUTION, maxZoom: 19 }).addTo(map);
     markersRef.current = L.layerGroup().addTo(map);

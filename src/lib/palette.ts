@@ -34,11 +34,15 @@ export const AQI_SCALE: Array<{ id: AqiCategoryId; label: string; min: number; m
  * categories gets an equal-width segment, like a typical AQI scale bar.
  */
 export function getScalePosition(aqi: number): number {
-  if (!Number.isFinite(aqi) || aqi <= 0) return 0;
-  const index = AQI_SCALE.findIndex((band) => aqi <= band.max);
-  if (index === -1) return 100;
-  const band = AQI_SCALE[index];
-  const lower = index === 0 ? 0 : AQI_SCALE[index - 1].max;
-  const within = (aqi - lower) / (band.max - lower);
+  const { index, within } = getScaleSegment(aqi);
   return Math.min(100, Math.max(0, ((index + within) / AQI_SCALE.length) * 100));
+}
+
+/** Which of the six segments an AQI falls in, and how far (0–1) across that segment. */
+export function getScaleSegment(aqi: number): { index: number; within: number } {
+  if (!Number.isFinite(aqi) || aqi <= 0) return { index: 0, within: 0 };
+  const index = AQI_SCALE.findIndex((band) => aqi <= band.max);
+  if (index === -1) return { index: AQI_SCALE.length - 1, within: 1 };
+  const lower = index === 0 ? 0 : AQI_SCALE[index - 1].max;
+  return { index, within: (aqi - lower) / (AQI_SCALE[index].max - lower) };
 }
