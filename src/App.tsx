@@ -163,7 +163,7 @@ function Dashboard({ dataset, refreshError }: DashboardProps) {
   const statusMessages = useMemo(() => {
     const messages: string[] = [];
 
-    if (dataset.source.kind !== 'official-cache') {
+    if (dataset.source.kind !== 'official-cache' && records.length > 0) {
       messages.push('目前是範例或備援資料，只供介面展示；本站不會用這些資料提供現在的健康或活動結論。');
     }
     // Only the > 24 h case earns a top note; aging and
@@ -171,7 +171,7 @@ function Dashboard({ dataset, refreshError }: DashboardProps) {
     if (records.length === 0) {
       messages.push('目前沒有可顯示的測站資料，可能是快取尚未產生或資料格式異常。');
     } else if (isOfficialSource && !hasCurrentData) {
-      messages.push('所有測站的資料都超過 24 小時，以下顯示的是各站最後一筆資料，不提供活動建議。');
+      messages.push('所有測站資料都超過 24 小時，以下為各站最後一筆，不提供活動建議。');
     }
     if (refreshError) {
       messages.push('暫時連不上本站資料，以下顯示上次成功載入的資料。');
@@ -197,18 +197,23 @@ function Dashboard({ dataset, refreshError }: DashboardProps) {
         <section
           role="status"
           aria-live="polite"
-          className={`flex gap-3 rounded-card px-4 py-3 text-base sm:px-6 ${isSevere ? 'bg-warnbg text-warn' : 'bg-surface text-muted ring-1 ring-line'}`}
+          className={`flex gap-2 rounded-card px-3 py-2 text-sm leading-snug sm:px-4 ${isSevere ? 'bg-warnbg text-warn' : 'bg-surface text-muted ring-1 ring-line'}`}
         >
-          <AlertTriangle aria-hidden="true" className="mt-1 h-5 w-5 shrink-0" />
+          <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
           <div className="space-y-1">
-            {statusMessages.map((message) => (
-              <p key={message}>{message}</p>
+            {statusMessages.map((message, index) => (
+              <p key={message}>
+                {message}
+                {isSevere && index === statusMessages.length - 1 && (
+                  <>
+                    {' '}
+                    <a className="whitespace-nowrap font-bold underline underline-offset-2" href="https://airtw.moenv.gov.tw/" target="_blank" rel="noreferrer">
+                      環境部最新數據
+                    </a>
+                  </>
+                )}
+              </p>
             ))}
-            {isSevere && (
-              <a className="font-bold underline underline-offset-2" href="https://airtw.moenv.gov.tw/" target="_blank" rel="noreferrer">
-                最新數據請見環境部空氣品質監測網
-              </a>
-            )}
           </div>
         </section>
       )}
@@ -236,13 +241,13 @@ function Dashboard({ dataset, refreshError }: DashboardProps) {
 
       {/* Shortcuts to the major-city stations. */}
       <section aria-labelledby="quick-heading" className="space-y-2">
-        <h2 id="quick-heading" className="text-base font-bold">主要城市</h2>
+        <h2 id="quick-heading" className="text-lg font-bold">主要城市</h2>
         <QuickPicks stations={records} onSelect={(station) => station && revealStation(station)} canShowCurrent={isOfficialSource} />
       </section>
 
       <section aria-labelledby="list-heading" className="overflow-hidden rounded-card bg-surface ring-1 ring-line">
         <div className="p-4 pb-0 sm:p-6 sm:pb-0">
-          <h2 id="list-heading" className="text-base font-bold">所有測站</h2>
+          <h2 id="list-heading" className="text-lg font-bold">所有測站</h2>
           <p className="text-sm text-muted">依縣市篩選或搜尋站名，點選即可查看。</p>
         </div>
         <div className="h-[480px]">

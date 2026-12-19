@@ -84,7 +84,7 @@ export function StationList({ stations, selectedId, canShowCurrent, onSelect }: 
                 type="button"
                 onClick={() => onSelect(station)}
                 aria-current={selected ? 'true' : undefined}
-                className={`flex w-full items-center gap-3 rounded-control px-2 py-2 text-left transition ${selected ? 'bg-accent/10 ring-1 ring-accent/40' : 'hover:bg-sunken'}`}
+                className={`relative flex w-full items-center gap-3 rounded-control px-2 py-2 text-left transition ${selected ? 'bg-accent/10 ring-1 ring-accent/40' : 'hover:bg-sunken'}`}
               >
                 <span
                   className={`tabular grid h-10 w-14 shrink-0 place-items-center rounded-lg text-base font-bold ${live ? '' : 'outline-dashed outline-1 outline-faint'}`}
@@ -96,9 +96,10 @@ export function StationList({ stations, selectedId, canShowCurrent, onSelect }: 
                   <span className="block truncate text-base font-semibold">{station.stationName}</span>
                   <span className="block truncate text-base text-muted">
                     {station.county}
-                    {live ? ` · ${station.category.label}` : ` · 超過 24 小時（${formatAge(station.hoursSinceUpdate)}）`}
+                    {live ? ` · ${station.category.label}` : ''}
                   </span>
                 </span>
+                {!live && <span className="sr-only">超過 24 小時（{formatAge(station.hoursSinceUpdate)}）</span>}
               </button>
             </li>
           );
@@ -110,26 +111,30 @@ export function StationList({ stations, selectedId, canShowCurrent, onSelect }: 
 
 export function MapLegend({ dimmed }: { dimmed: boolean }) {
   return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-2 text-sm text-muted" aria-label="AQI 色階圖例">
-      {AQI_SCALE.map((band) => (
-        <li key={band.id} className="flex items-center gap-2">
-          <span className="h-3 w-3 rounded-sm" style={{ background: AQI_SWATCHES[band.id].fill, opacity: dimmed ? 0.4 : 1 }} aria-hidden="true" />
-          <span>
-            {band.label}
-            <span className="tabular ml-1 text-faint">
-              {band.min}–{band.max}
+    <div className="space-y-3">
+      <ul className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm text-muted sm:grid-cols-3" aria-label="AQI 色階圖例">
+        {AQI_SCALE.map((band) => (
+          <li key={band.id} className="flex items-start gap-2">
+            <span className="mt-1.5 h-3 w-3 shrink-0 rounded" style={{ background: AQI_SWATCHES[band.id].fill, opacity: dimmed ? 0.4 : 1 }} aria-hidden="true" />
+            <span className="leading-snug">
+              <span className="block font-medium">{band.label}</span>
+              <span className="tabular block text-xs text-faint">
+                {band.min}–{band.max}
+              </span>
             </span>
-          </span>
+          </li>
+        ))}
+      </ul>
+      <ul className="flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-3 text-xs text-faint">
+        <li className="flex items-center gap-2">
+          <span className="h-3 w-3 rounded outline-dashed outline-1 outline-faint" aria-hidden="true" />
+          <span>超過 24 小時</span>
         </li>
-      ))}
-      <li className="flex items-center gap-2">
-        <span className="h-3 w-3 rounded-sm outline-dashed outline-1 outline-faint" aria-hidden="true" />
-        <span>超過 24 小時</span>
-      </li>
-      <li className="flex items-center gap-2">
-        <span className="h-3 w-3 rounded-full bg-faint" aria-hidden="true" />
-        <span>小圓點：放大可看數字</span>
-      </li>
-    </ul>
+        <li className="flex items-center gap-2">
+          <span className="h-3 w-3 rounded-full bg-faint" aria-hidden="true" />
+          <span>小圓點：放大可看數字</span>
+        </li>
+      </ul>
+    </div>
   );
 }

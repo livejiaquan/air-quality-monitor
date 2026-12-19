@@ -123,7 +123,7 @@ export function StationPicker({ stations, selected, onSelect, canShowCurrent }: 
                     <span className="ml-2 text-sm text-muted">{station.county}</span>
                   </span>
                   <span
-                    className="tabular min-w-[2.5rem] rounded-md px-2 py-1 text-center text-sm font-bold"
+                    className="tabular min-w-[2.5rem] rounded-lg px-2 py-1 text-center text-sm font-bold"
                     style={{ background: swatch.fill, color: swatch.ink }}
                   >
                     {station.aqi}
@@ -156,7 +156,7 @@ export function QuickPicks({ stations, onSelect, canShowCurrent }: Omit<StationP
                 type="button"
                 onClick={() => onSelect(station)}
                 className="inline-flex h-11 items-center gap-2 rounded-full border border-line bg-surface pl-3 pr-1 text-sm font-medium transition hover:border-faint hover:bg-sunken"
-                aria-label={`${station.county.replace(/[市縣]$/, '')}·${station.stationName}，AQI ${station.aqi}${live ? `，${station.category.label}` : '，超過 24 小時'}`}
+                aria-label={`${station.county.replace(/[市縣]$/, '')}·${station.stationName} ${station.aqi}，AQI ${live ? station.category.label : '超過 24 小時'}`}
               >
                 {station.county.replace(/[市縣]$/, '')}·{station.stationName}
                 <span className="tabular min-w-[2.5rem] rounded-full px-2 py-1 text-center text-sm font-bold" style={{ background: swatch.fill, color: swatch.ink }}>

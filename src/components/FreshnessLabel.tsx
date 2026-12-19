@@ -27,16 +27,16 @@ export function FreshnessLabel({ publishTimeISO, hoursSinceUpdate, hasFutureTime
       <span className="tabular">資料時間 {formatPublishLabel(publishTimeISO)}</span>
       <span aria-hidden="true">·</span>
       <span>{age}</span>
-      {tier === 'unusable' && !hasFutureTimestamp && <span className="rounded-full bg-warnbg px-2 text-sm">24 小時前的資料</span>}
     </p>
   );
 }
 
 /** One-line pointer to the official source, shown once a reading is "old" (> 6 h). */
 export function OfficialSourceNote({ tier }: { tier: FreshnessTier }) {
-  if (tier !== 'old' && tier !== 'unusable') return null;
+  // Past 24 h the page banner already says so (and links the official site) once.
+  if (tier !== 'old') return null;
   return (
-    <p className="text-sm text-muted">
+    <p className="mt-4 text-sm text-muted">
       本站每 3–4 小時更新一次，最新數據請見
       <a className="font-semibold text-accent underline underline-offset-2" href={OFFICIAL_MONITOR_URL} target="_blank" rel="noreferrer">
         環境部空氣品質監測網
