@@ -83,8 +83,8 @@ export function StationHero({ dataset, station, isDefault }: StationHeroProps) {
               </div>
             </div>
             <div className="min-w-0">
-              <p className="text-sm text-muted">空氣品質指標</p>
-              <p className="mt-1 text-xl font-bold">{official ? station.category.label : '展示資料'}</p>
+              <p className="text-sm text-muted">{official && !canAdvise ? '最後一筆' : '空氣品質指標'}</p>
+              <p className={`mt-1 text-xl font-bold ${canAdvise ? '' : 'text-muted'}`}>{official ? station.category.label : '展示資料'}</p>
               {hasMainPollutant && (
                 <p className="mt-2 text-base text-muted">
                   主要污染物：<span className="font-semibold text-ink">{station.mainPollutant}</span>

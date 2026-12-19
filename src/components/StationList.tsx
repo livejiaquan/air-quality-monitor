@@ -99,12 +99,7 @@ export function StationList({ stations, selectedId, canShowCurrent, onSelect }: 
                     {live ? ` · ${station.category.label}` : ''}
                   </span>
                 </span>
-                {!live && (
-                  <>
-                    <span className="h-3 w-3 shrink-0 rounded-full bg-amber-500" aria-hidden="true" />
-                    <span className="sr-only">超過 24 小時（{formatAge(station.hoursSinceUpdate)}）</span>
-                  </>
-                )}
+                {!live && <span className="sr-only">超過 24 小時（{formatAge(station.hoursSinceUpdate)}）</span>}
               </button>
             </li>
           );

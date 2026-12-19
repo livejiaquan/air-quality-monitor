@@ -32,7 +32,7 @@ export function SiteHeader({ dataset, theme, onToggleTheme, onRefresh, isRefresh
               disabled={isRefreshing}
               aria-label={isRefreshing ? '正在重新讀取資料' : '重新讀取資料'}
               title="重新讀取資料"
-              className="grid h-11 w-11 place-items-center rounded-control text-muted transition hover:bg-sunken hover:text-ink disabled:cursor-wait"
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-control text-muted transition hover:bg-sunken hover:text-ink disabled:cursor-wait"
             >
               <RotateCw aria-hidden="true" className={`h-5 w-5 ${isRefreshing ? 'animate-spin' : ''}`} />
             </button>
@@ -42,7 +42,7 @@ export function SiteHeader({ dataset, theme, onToggleTheme, onRefresh, isRefresh
             onClick={onToggleTheme}
             aria-label={theme === 'dark' ? '切換為淺色模式' : '切換為深色模式'}
             title={theme === 'dark' ? '淺色模式' : '深色模式'}
-            className="grid h-11 w-11 place-items-center rounded-control text-muted transition hover:bg-sunken hover:text-ink"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-control text-muted transition hover:bg-sunken hover:text-ink"
           >
             {theme === 'dark' ? <Sun aria-hidden="true" className="h-5 w-5" /> : <Moon aria-hidden="true" className="h-5 w-5" />}
           </button>
@@ -62,8 +62,9 @@ function FreshnessPill({ dataset }: { dataset: AqiDataset }) {
   const label = !official ? '展示資料' : formatAge(summary.hoursSinceUpdate);
 
   return (
-    <Chip tone={fresh ? 'neutral' : 'warn'} dot={fresh ? 'accent' : 'warn'} title={`資料時間 ${formatPublishLabel(summary.newestPublishTimeISO)} · ${formatAge(summary.hoursSinceUpdate)}`}>
-      <span className="tabular">{label}</span>
+    <Chip tone={fresh ? 'neutral' : 'warn'} dot={fresh ? 'accent' : 'warn'} className="max-[379px]:w-6 max-[379px]:justify-center max-[379px]:px-0" title={`資料時間 ${formatPublishLabel(summary.newestPublishTimeISO)} · ${formatAge(summary.hoursSinceUpdate)}`}>
+      {/* Under 380px only the status dot stays visible so both 44px buttons keep their size. */}
+      <span className="tabular max-[379px]:sr-only">{label}</span>
     </Chip>
   );
 }

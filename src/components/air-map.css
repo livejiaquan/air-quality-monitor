@@ -137,3 +137,8 @@
 .leaflet-bar a:last-child {
   border-radius: 0 !important;
 }
+
+/* Hairline seams between tiles appear on some DPR 2/3 sub-pixel offsets. */
+.leaflet-tile {
+  outline: 1px solid transparent;
+}
