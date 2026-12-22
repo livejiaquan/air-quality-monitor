@@ -218,13 +218,16 @@ function Dashboard({ dataset, refreshError }: DashboardProps) {
         </section>
       )}
 
-      {/* Full-width station search at the top. */}
-      <div>
+      {/* Full-width station search at the top, with the major-city shortcuts right under it. */}
+      <div className="space-y-3">
         <StationPicker stations={records} selected={pickedStation} onSelect={selectStation} canShowCurrent={isOfficialSource} />
+        <QuickPicks stations={records} selectedId={focalStation?.siteId ?? null} onSelect={selectStation} canShowCurrent={isOfficialSource} />
       </div>
 
       <div ref={heroRef} className="scroll-mt-24 pt-2">
-        {focalStation && <StationHero dataset={dataset} station={focalStation} isDefault={!pickedStation} />}
+        {focalStation && (
+          <StationHero dataset={dataset} station={focalStation} isDefault={!pickedStation} staleNoticeShown={isOfficialSource && records.length > 0 && !hasCurrentData} />
+        )}
       </div>
 
       <section aria-labelledby="map-heading" className="overflow-hidden rounded-card bg-surface ring-1 ring-line">
@@ -233,26 +236,18 @@ function Dashboard({ dataset, refreshError }: DashboardProps) {
           <AirMap stations={records} selectedId={focalStation?.siteId ?? null} canShowCurrent={isOfficialSource} onSelect={selectStation} />
         </div>
         <div className="border-t border-line p-4 sm:px-6">
-          <MapLegend dimmed={!hasCurrentData} />
+          <MapLegend staleOnly={!hasCurrentData} />
         </div>
       </section>
 
       {hasCurrentData && <Rankings stations={currentRecords} onSelect={revealStation} />}
-
-      {/* Shortcuts to the major-city stations. */}
-      <section aria-labelledby="quick-heading" className="space-y-2">
-        <h2 id="quick-heading" className="text-lg font-bold">主要城市</h2>
-        <QuickPicks stations={records} onSelect={(station) => station && revealStation(station)} canShowCurrent={isOfficialSource} />
-      </section>
 
       <section aria-labelledby="list-heading" className="overflow-hidden rounded-card bg-surface ring-1 ring-line">
         <div className="p-4 pb-0 sm:p-6 sm:pb-0">
           <h2 id="list-heading" className="text-lg font-bold">所有測站</h2>
           <p className="text-sm text-muted">依縣市篩選或搜尋站名，點選即可查看。</p>
         </div>
-        <div className="h-[480px]">
-          <StationList stations={records} selectedId={focalStation?.siteId ?? null} canShowCurrent={isOfficialSource} onSelect={revealStation} />
-        </div>
+        <StationList stations={records} selectedId={focalStation?.siteId ?? null} canShowCurrent={isOfficialSource} onSelect={revealStation} />
       </section>
 
       {hasCurrentData && <Overview summary={summary} dominantPollutant={dominantPollutant} />}
@@ -267,7 +262,7 @@ function Dashboard({ dataset, refreshError }: DashboardProps) {
           <a className="font-semibold text-muted underline underline-offset-2" href="https://data.gov.tw/license" target="_blank" rel="noreferrer">
             政府資料開放授權條款第 1 版
           </a>
-          再利用；每小時自動更新。本站非環境部官方網站，即時資料未經品保，健康提示僅供生活參考，不是醫療建議。
+          再利用；本站約每幾小時自動更新一次。本站非環境部官方網站，即時資料未經品保，健康提示僅供生活參考，不是醫療建議。
         </p>
         <p>
           {STATION_SELECTION_GUIDANCE.text}{' '}

@@ -1,5 +1,5 @@
 import { MapPin, Search, X } from 'lucide-react';
-import { useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { AqiStationRecord } from '../lib/aqi';
 import { AQI_SWATCHES } from '../lib/palette';
 import { getQuickPickStations } from '../lib/stationSelection';
@@ -138,27 +138,63 @@ export function StationPicker({ stations, selected, onSelect, canShowCurrent }: 
   );
 }
 
-export function QuickPicks({ stations, onSelect, canShowCurrent }: Omit<StationPickerProps, 'selected'>) {
+type QuickPicksProps = {
+  stations: AqiStationRecord[];
+  /** The station the page is showing, marked as current in the row. */
+  selectedId: string | null;
+  onSelect: (station: AqiStationRecord) => void;
+  canShowCurrent: boolean;
+};
+
+/**
+ * One-tap shortcuts to the major-city stations, right under the search field.
+ * A single swipeable row on phones; the right edge fades while more chips are off-screen.
+ */
+export function QuickPicks({ stations, selectedId, onSelect, canShowCurrent }: QuickPicksProps) {
   const picks = getQuickPickStations(stations);
+  const rowRef = useRef<HTMLUListElement>(null);
+  const [moreToRight, setMoreToRight] = useState(true);
+
+  useEffect(() => {
+    const row = rowRef.current;
+    if (!row) return;
+    const update = () => setMoreToRight(row.scrollLeft + row.clientWidth < row.scrollWidth - 4);
+    update();
+    row.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    return () => {
+      row.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+    };
+  }, [picks.length]);
+
   if (picks.length === 0) return null;
 
   return (
-    <div className="flex min-w-0 items-center gap-2">
-      <p className="sr-only">快速切換</p>
-      {/* One swipeable row on phones so the focal AQI stays high on the first screen. */}
-      <ul className="-my-1 -mr-4 flex min-w-0 gap-2 overflow-x-auto py-1 pr-4 [scrollbar-width:none] sm:mr-0 sm:flex-wrap sm:overflow-visible sm:pr-0 [&::-webkit-scrollbar]:hidden">
+    <div role="group" aria-label="主要城市測站">
+      <ul
+        ref={rowRef}
+        className={`-mx-4 -my-1.5 flex gap-2 overflow-x-auto px-4 py-1.5 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden ${
+          moreToRight ? '[mask-image:linear-gradient(to_right,#000_calc(100%-40px),transparent)]' : ''
+        }`}
+      >
         {picks.map((station) => {
           const live = canShowCurrent && !station.isStale;
           const swatch = AQI_SWATCHES[live ? station.categoryId : 'unknown'];
+          const current = station.siteId === selectedId;
+          const shortCounty = station.county.replace(/[市縣]$/, '');
           return (
             <li key={station.siteId} className="shrink-0">
               <button
                 type="button"
                 onClick={() => onSelect(station)}
-                className="inline-flex h-11 items-center gap-2 rounded-full border border-line bg-surface pl-3 pr-1 text-sm font-medium transition hover:border-faint hover:bg-sunken"
-                aria-label={`${station.county.replace(/[市縣]$/, '')}·${station.stationName} ${station.aqi}，AQI ${live ? station.category.label : '超過 24 小時'}`}
+                aria-current={current ? 'true' : undefined}
+                className={`inline-flex h-11 items-center gap-2 rounded-full border pl-3 pr-1 text-sm font-medium transition ${
+                  current ? 'border-accent bg-accent/10 text-ink ring-1 ring-inset ring-accent' : 'border-line bg-surface hover:border-faint hover:bg-sunken'
+                }`}
+                aria-label={`${shortCounty}·${station.stationName} ${station.aqi}，AQI ${live ? station.category.label : '超過 24 小時'}`}
               >
-                {station.county.replace(/[市縣]$/, '')}·{station.stationName}
+                {shortCounty}·{station.stationName}
                 <span className="tabular min-w-[2.5rem] rounded-full px-2 py-1 text-center text-sm font-bold" style={{ background: swatch.fill, color: swatch.ink }}>
                   {station.aqi}
                 </span>

@@ -4,8 +4,8 @@ import { AQI_SCALE, AQI_SWATCHES, getScaleSegment } from '../lib/palette';
  * Six equal segments, each with its own upper-bound label, so labels line up with the colour
  * edges. The marker sits inside its own segment, so it is placed by segment + fraction.
  */
-export function AqiScale({ aqi }: { aqi: number | null }) {
-  const segment = aqi === null ? null : getScaleSegment(aqi);
+export function AqiScale({ aqi }: { aqi: number }) {
+  const segment = getScaleSegment(aqi);
 
   return (
     <div>
@@ -14,10 +14,10 @@ export function AqiScale({ aqi }: { aqi: number | null }) {
           <div key={band.id} className="min-w-0 flex-1">
             <div className="relative">
               <div
-                className={`h-3 ${index === 0 ? 'rounded-l-full' : ''} ${index === AQI_SCALE.length - 1 ? 'rounded-r-full' : ''} ${aqi === null ? 'border border-faint/50' : ''}`}
-                style={aqi === null ? undefined : { background: AQI_SWATCHES[band.id].fill }}
+                className={`h-3 ${index === 0 ? 'rounded-l-full' : ''} ${index === AQI_SCALE.length - 1 ? 'rounded-r-full' : ''}`}
+                style={{ background: AQI_SWATCHES[band.id].fill }}
               />
-              {segment && segment.index === index && (
+              {segment.index === index && (
                 <span
                   className="absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-ink bg-surface shadow"
                   style={{ left: `${segment.within * 100}%` }}

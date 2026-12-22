@@ -1,5 +1,5 @@
-import { ArrowDownWideNarrow, ArrowUpNarrowWide, Search } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { ArrowDownWideNarrow, ArrowUpNarrowWide, ChevronDown, ChevronUp, Search } from 'lucide-react';
+import { useId, useMemo, useRef, useState } from 'react';
 import type { AqiStationRecord } from '../lib/aqi';
 import { formatAge } from '../lib/format';
 import { AQI_SCALE, AQI_SWATCHES } from '../lib/palette';
@@ -11,10 +11,16 @@ type StationListProps = {
   onSelect: (station: AqiStationRecord) => void;
 };
 
+/** Rows shown before the visitor asks for the whole list. */
+const COLLAPSED_ROWS = 8;
+
 export function StationList({ stations, selectedId, canShowCurrent, onSelect }: StationListProps) {
   const [query, setQuery] = useState('');
   const [county, setCounty] = useState('all');
   const [highFirst, setHighFirst] = useState(true);
+  const [expanded, setExpanded] = useState(false);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const listId = useId();
 
   const counties = useMemo(() => [...new Set(stations.map((station) => station.county))].sort((a, b) => a.localeCompare(b, 'zh-Hant')), [stations]);
   const filtered = useMemo(() => {
@@ -30,8 +36,22 @@ export function StationList({ stations, selectedId, canShowCurrent, onSelect }: 
       });
   }, [canShowCurrent, county, highFirst, query, stations]);
 
+  const isFiltered = filtered.length !== stations.length;
+  const canCollapse = filtered.length > COLLAPSED_ROWS;
+  const visible = expanded || !canCollapse ? filtered : filtered.slice(0, COLLAPSED_ROWS);
+  const countLabel = isFiltered
+    ? `符合 ${filtered.length} / ${stations.length} 站${visible.length < filtered.length ? `，顯示前 ${visible.length} 站` : ''}`
+    : `顯示 ${visible.length} / ${stations.length} 站`;
+
+  const toggleExpanded = () => {
+    const collapsing = expanded;
+    setExpanded(!expanded);
+    // Collapsing removes the rows above the button; keep the button (and focus) in view.
+    if (collapsing) requestAnimationFrame(() => toggleRef.current?.scrollIntoView({ block: 'nearest' }));
+  };
+
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div>
       <div className="flex gap-2 border-b border-line p-4">
         <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-control bg-sunken px-3">
           <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-faint" />
@@ -71,10 +91,10 @@ export function StationList({ stations, selectedId, canShowCurrent, onSelect }: 
         </button>
       </div>
       <p className="px-4 pb-1 pt-3 text-sm text-faint" aria-live="polite">
-        {filtered.length} / {stations.length} 站
+        {countLabel}
       </p>
-      <ul className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-        {filtered.map((station) => {
+      <ul id={listId} className="px-2 pb-2">
+        {visible.map((station) => {
           const live = canShowCurrent && !station.isStale;
           const swatch = AQI_SWATCHES[live ? station.categoryId : 'unknown'];
           const selected = station.siteId === selectedId;
@@ -105,27 +125,45 @@ export function StationList({ stations, selectedId, canShowCurrent, onSelect }: 
           );
         })}
       </ul>
+      {canCollapse && (
+        <div className="px-4 pb-4">
+          <button
+            ref={toggleRef}
+            type="button"
+            onClick={toggleExpanded}
+            aria-expanded={expanded}
+            aria-controls={listId}
+            className="flex h-11 w-full scroll-mb-6 scroll-mt-24 items-center justify-center gap-2 rounded-control bg-sunken text-base font-semibold text-ink transition hover:bg-line"
+          >
+            {expanded ? `收合，只顯示前 ${COLLAPSED_ROWS} 站` : `顯示全部 ${filtered.length} 站`}
+            {expanded ? <ChevronUp aria-hidden="true" className="h-4 w-4" /> : <ChevronDown aria-hidden="true" className="h-4 w-4" />}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
 
-export function MapLegend({ dimmed }: { dimmed: boolean }) {
+export function MapLegend({ staleOnly }: { staleOnly: boolean }) {
+  // When every reading is over 24 h old the map has no colours, so the colour key is left out.
   return (
     <div className="space-y-3">
-      <ul className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm text-muted sm:grid-cols-3" aria-label="AQI 色階圖例">
-        {AQI_SCALE.map((band) => (
-          <li key={band.id} className="flex items-start gap-2">
-            <span className="mt-1.5 h-3 w-3 shrink-0 rounded" style={{ background: AQI_SWATCHES[band.id].fill, opacity: dimmed ? 0.4 : 1 }} aria-hidden="true" />
-            <span className="leading-snug">
-              <span className="block font-medium">{band.label}</span>
-              <span className="tabular block text-xs text-faint">
-                {band.min}–{band.max}
+      {!staleOnly && (
+        <ul className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm text-muted sm:grid-cols-3" aria-label="AQI 色階圖例">
+          {AQI_SCALE.map((band) => (
+            <li key={band.id} className="flex items-start gap-2">
+              <span className="mt-1.5 h-3 w-3 shrink-0 rounded" style={{ background: AQI_SWATCHES[band.id].fill }} aria-hidden="true" />
+              <span className="leading-snug">
+                <span className="block font-medium">{band.label}</span>
+                <span className="tabular block text-xs text-faint">
+                  {band.min}–{band.max}
+                </span>
               </span>
-            </span>
-          </li>
-        ))}
-      </ul>
-      <ul className="flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-3 text-xs text-faint">
+            </li>
+          ))}
+        </ul>
+      )}
+      <ul className={`flex flex-wrap gap-x-4 gap-y-1 text-xs text-faint ${staleOnly ? '' : 'border-t border-line pt-3'}`}>
         <li className="flex items-center gap-2">
           <span className="h-3 w-3 rounded outline-dashed outline-1 outline-faint" aria-hidden="true" />
           <span>超過 24 小時</span>

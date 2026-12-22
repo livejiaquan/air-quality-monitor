@@ -12,6 +12,8 @@ type StationHeroProps = {
   station: AqiStationRecord;
   /** True when the station was chosen by default rather than by the visitor. */
   isDefault: boolean;
+  /** True when the page banner already says every reading is over 24 h old and gives no advice. */
+  staleNoticeShown?: boolean;
 };
 
 const POLLUTANTS: Array<[keyof AqiStationRecord['pollutantValues'], string, string, number]> = [
@@ -38,7 +40,7 @@ const MAIN_POLLUTANT_KEYS: Array<[RegExp, keyof AqiStationRecord['pollutantValue
  * category-coloured tile, with the station,
  * status and time beside it and advice + pollutants as the second layer.
  */
-export function StationHero({ dataset, station, isDefault }: StationHeroProps) {
+export function StationHero({ dataset, station, isDefault, staleNoticeShown = false }: StationHeroProps) {
   const official = dataset.source.kind === 'official-cache';
   // Live, aging and old readings (≤ 24 h) keep their colour and advice; only
   // unusable ones (> 24 h, invalid time, or demo data) go neutral.
@@ -92,9 +94,12 @@ export function StationHero({ dataset, station, isDefault }: StationHeroProps) {
               )}
             </div>
           </div>
-          <div className="mt-6 lg:mt-auto lg:pt-6">
-            <AqiScale aqi={canAdvise ? station.aqi : null} />
-          </div>
+          {/* Without a usable reading there is nothing to place on the scale, so it is left out. */}
+          {canAdvise && (
+            <div className="mt-6 lg:mt-auto lg:pt-6">
+              <AqiScale aqi={station.aqi} />
+            </div>
+          )}
           <OfficialSourceNote tier={tier} />
         </div>
 
@@ -103,7 +108,6 @@ export function StationHero({ dataset, station, isDefault }: StationHeroProps) {
             <>
               <Advice icon={<Users aria-hidden="true" className="h-4 w-4" />} title="一般民眾" text={station.category.advice.general} />
               <Advice icon={<HeartPulse aria-hidden="true" className="h-4 w-4" />} title="敏感族群" text={station.category.advice.sensitive} />
-              {tier === 'old' && <p className="text-sm text-muted">這筆資料已超過 6 小時，以環境部最新數據為準。</p>}
             </>
           ) : (
             <div className="rounded-control bg-sunken p-4 text-base">
@@ -111,9 +115,11 @@ export function StationHero({ dataset, station, isDefault }: StationHeroProps) {
                 <Info aria-hidden="true" className="h-4 w-4" />
                 活動建議需要較新的資料
               </p>
-              <p className="mt-1 text-muted">
-                {official ? (station.hasFutureTimestamp ? '這筆資料的發布時間異常，暫不提供。' : '資料超過 24 小時，暫不提供。') : '展示資料，不提供活動建議。'}
-              </p>
+              {!(official && !station.hasFutureTimestamp && staleNoticeShown) && (
+                <p className="mt-1 text-muted">
+                  {official ? (station.hasFutureTimestamp ? '這筆資料的發布時間異常，暫不提供。' : '資料超過 24 小時，暫不提供。') : '展示資料，不提供活動建議。'}
+                </p>
+              )}
             </div>
           )}
 
