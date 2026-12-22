@@ -22,17 +22,37 @@ function write(key: string, value: string | null) {
   }
 }
 
+const DARK_QUERY = '(prefers-color-scheme: dark)';
+
+function readSavedTheme(): ThemeChoice | null {
+  const saved = read(THEME_KEY);
+  return saved === 'dark' || saved === 'light' ? saved : null;
+}
+
+function systemTheme(): ThemeChoice {
+  return typeof window.matchMedia === 'function' && window.matchMedia(DARK_QUERY).matches ? 'dark' : 'light';
+}
+
 export function useTheme() {
-  const [theme, setTheme] = useState<ThemeChoice>(() => {
-    const saved = read(THEME_KEY);
-    // Light by default; dark stays one tap away and is remembered.
-    return saved === 'dark' || saved === 'light' ? saved : 'light';
-  });
+  // The visitor's own choice wins; until they make one, follow the system setting
+  // (the inline script in index.html applies the same rule before first paint).
+  const [theme, setTheme] = useState<ThemeChoice>(() => readSavedTheme() ?? systemTheme());
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0b0f14' : '#f6f7f9');
   }, [theme]);
+
+  // Keep following the system while no choice is saved (e.g. automatic dark mode at sunset).
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const query = window.matchMedia(DARK_QUERY);
+    const onChange = () => {
+      if (!readSavedTheme()) setTheme(query.matches ? 'dark' : 'light');
+    };
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
 
   const toggle = useCallback(() => {
     setTheme((current) => {

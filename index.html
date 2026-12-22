@@ -22,13 +22,18 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <script>
-      // Apply a saved dark theme before first paint to avoid a flash (light is the default).
-      try {
-        var saved = localStorage.getItem('aqi:theme');
-        if (saved === 'dark') {
-          document.documentElement.classList.add('dark');
-        }
-      } catch (e) {}
+      // Apply the theme before first paint to avoid a flash: the visitor's saved
+      // choice wins, otherwise follow the system setting. Keep in sync with lib/preferences.ts.
+      (function () {
+        var saved = null;
+        try {
+          saved = localStorage.getItem('aqi:theme');
+        } catch (e) {}
+        var dark = saved === 'dark' || (saved !== 'light' && !!window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        if (dark) document.documentElement.classList.add('dark');
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', dark ? '#0b0f14' : '#f6f7f9');
+      })();
     </script>
   </head>
   <body>
