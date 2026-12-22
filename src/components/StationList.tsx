@@ -165,11 +165,16 @@ export function MapLegend({ staleOnly }: { staleOnly: boolean }) {
       )}
       <ul className={`flex flex-wrap gap-x-4 gap-y-1 text-xs text-faint ${staleOnly ? '' : 'border-t border-line pt-3'}`}>
         <li className="flex items-center gap-2">
-          <span className="h-3 w-3 rounded outline-dashed outline-1 outline-faint" aria-hidden="true" />
+          {/* Same look as a stale map pin: surface fill with a thin grey rim. */}
+          <span className="h-3 w-5 rounded-[5px] bg-surface shadow-[inset_0_0_0_1.5px_rgb(var(--faint))]" aria-hidden="true" />
           <span>超過 24 小時</span>
         </li>
         <li className="flex items-center gap-2">
-          <span className="h-3 w-3 rounded-full bg-faint" aria-hidden="true" />
+          {/* Matches the map's small dots: filled while readings are current, hollow when every reading is stale. */}
+          <span
+            className={`h-2.5 w-2.5 rounded-full ${staleOnly ? 'bg-surface shadow-[inset_0_0_0_1.5px_rgb(var(--faint))]' : 'bg-faint'}`}
+            aria-hidden="true"
+          />
           <span>小圓點：放大可看數字</span>
         </li>
       </ul>

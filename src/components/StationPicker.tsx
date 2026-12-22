@@ -189,8 +189,10 @@ export function QuickPicks({ stations, selectedId, onSelect, canShowCurrent }: Q
                 type="button"
                 onClick={() => onSelect(station)}
                 aria-current={current ? 'true' : undefined}
-                className={`inline-flex h-11 items-center gap-2 rounded-full border pl-3 pr-1 text-sm font-medium transition ${
-                  current ? 'border-accent bg-accent/10 text-ink ring-1 ring-inset ring-accent' : 'border-line bg-surface hover:border-faint hover:bg-sunken'
+                className={`inline-flex h-11 items-center gap-2 rounded-full text-sm font-medium transition ${
+                  // Selected = one 2px accent border on a tinted fill (padding trimmed by 1px so the chip doesn't shift);
+                  // keyboard focus keeps the site-wide outline, so the two stay distinguishable.
+                  current ? 'border-2 border-accent bg-accent/10 pl-[11px] pr-[3px] text-ink' : 'border border-line bg-surface pl-3 pr-1 hover:border-faint hover:bg-sunken'
                 }`}
                 aria-label={`${shortCounty}·${station.stationName} ${station.aqi}，AQI ${live ? station.category.label : '超過 24 小時'}`}
               >
