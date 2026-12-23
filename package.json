@@ -1,6 +1,6 @@
 {
   "name": "air-quality-monitor",
-  "description": "台灣即時空氣品質：搜尋測站查看環境部 AQI、污染物與活動建議，全台測站地圖每小時更新。",
+  "description": "台灣即時空氣品質：搜尋測站查看環境部 AQI、污染物與活動建議，全台測站地圖定時更新。",
   "author": "Lim Jia Quan",
   "license": "MIT",
   "repository": {

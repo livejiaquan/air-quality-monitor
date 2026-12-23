@@ -11,7 +11,7 @@ export function Overview({ summary, dominantPollutant }: { summary: AqiSummary; 
 
   return (
     <section aria-labelledby="overview-heading" className="rounded-card ring-1 ring-line bg-surface p-4 shadow-card sm:p-6">
-      <h2 id="overview-heading" className="text-xl font-bold">全台現況</h2>
+      <h2 id="overview-heading" className="text-lg font-bold">全台現況</h2>
       <p className="mt-1 text-sm text-muted">
         {total} 個有效測站{excluded > 0 && `（${excluded} 站超過 24 小時未更新，未列入）`} · 中位數 AQI <span className="tabular">{formatNumber(summary.medianAqi)}</span> · 主要污染物 {dominantPollutant}
       </p>
@@ -37,7 +37,7 @@ export function Overview({ summary, dominantPollutant }: { summary: AqiSummary; 
           <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2">
             {AQI_SCALE.map((band) => (
               <div key={band.id} className="flex items-center gap-2">
-                <span className="h-3 w-3 shrink-0 rounded-sm" style={{ background: AQI_SWATCHES[band.id].fill }} aria-hidden="true" />
+                <span className="h-3 w-3 shrink-0 rounded" style={{ background: AQI_SWATCHES[band.id].fill }} aria-hidden="true" />
                 <dt className="text-sm text-muted">{band.label}</dt>
                 <dd className="tabular ml-auto text-base font-bold">{summary.categoryCounts[band.id]}</dd>
               </div>

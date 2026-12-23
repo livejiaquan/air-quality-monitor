@@ -17,7 +17,7 @@
   min-width: 30px;
   height: 20px;
   padding: 0 4px;
-  border-radius: 6px;
+  border-radius: 8px;
 }
 
 .aqi-dot {
@@ -113,4 +113,32 @@
 
 .dark .leaflet-bar {
   border-color: rgb(var(--line)) !important;
+}
+
+/* Map overlays share a 12px inset; the zoom control follows the cards' soft 12px corners. */
+.leaflet-left .leaflet-control {
+  margin-left: 12px;
+}
+
+.leaflet-top .leaflet-control {
+  margin-top: 12px;
+}
+
+.leaflet-bar,
+.leaflet-touch .leaflet-bar {
+  border: 1px solid rgb(var(--line)) !important;
+  border-radius: 12px !important;
+  box-shadow: none !important;
+  overflow: hidden;
+}
+
+.leaflet-bar a,
+.leaflet-bar a:first-child,
+.leaflet-bar a:last-child {
+  border-radius: 0 !important;
+}
+
+/* Hairline seams between tiles appear on some DPR 2/3 sub-pixel offsets. */
+.leaflet-tile {
+  outline: 1px solid transparent;
 }

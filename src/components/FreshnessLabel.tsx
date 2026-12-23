@@ -27,17 +27,20 @@ export function FreshnessLabel({ publishTimeISO, hoursSinceUpdate, hasFutureTime
       <span className="tabular">資料時間 {formatPublishLabel(publishTimeISO)}</span>
       <span aria-hidden="true">·</span>
       <span>{age}</span>
-      {tier === 'unusable' && !hasFutureTimestamp && <span className="rounded-full bg-warnbg px-2 text-sm">24 小時前的資料</span>}
     </p>
   );
 }
 
-/** One-line pointer to the official source, shown once a reading is "old" (> 6 h). */
+/**
+ * The single "this reading is getting old" note, shown once a reading is "old" (> 6 h).
+ * The time itself is already in the header chip and the hero's time line.
+ */
 export function OfficialSourceNote({ tier }: { tier: FreshnessTier }) {
-  if (tier !== 'old' && tier !== 'unusable') return null;
+  // Past 24 h the page banner already says so (and links the official site) once.
+  if (tier !== 'old') return null;
   return (
-    <p className="text-sm text-muted">
-      本站每 3–4 小時更新一次，最新數據請見
+    <p className="mt-4 text-sm text-muted">
+      這筆資料已超過 6 小時；本站約每幾小時才更新一次，最新數據請見
       <a className="font-semibold text-accent underline underline-offset-2" href={OFFICIAL_MONITOR_URL} target="_blank" rel="noreferrer">
         環境部空氣品質監測網
       </a>
