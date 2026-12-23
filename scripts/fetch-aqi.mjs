@@ -54,9 +54,25 @@ export async function refreshAqiCache({
   });
 }
 
+export function describeDuplicateCollapse(duplicateRows) {
+  if (!duplicateRows || !(duplicateRows.collapsedRows > 0)) return null;
+
+  const { collapsedRows, supersededRows, identicalRows, stations, distinctPublishTimes } =
+    duplicateRows;
+  const plural = (count, singular, pluralWord) => `${count} ${count === 1 ? singular : pluralWord}`;
+  const scope = `across ${plural(stations, 'station', 'stations')} (${plural(distinctPublishTimes, 'distinct publish time', 'distinct publish times')})`;
+
+  if (identicalRows === 0) {
+    return `Collapsed ${plural(collapsedRows, 'older duplicate row', 'older duplicate rows')} ${scope}.`;
+  }
+  return `Collapsed ${plural(collapsedRows, 'duplicate row', 'duplicate rows')} (${supersededRows} older, ${plural(identicalRows, 'identical repeat', 'identical repeats')}) ${scope}.`;
+}
+
 async function main() {
   const result = await refreshAqiCache();
   console.log(`Promoted ${result.recordCount} validated AQI records to the production cache.`);
+  const duplicateNote = describeDuplicateCollapse(result.duplicateRows);
+  if (duplicateNote) console.log(duplicateNote);
 }
 
 const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;

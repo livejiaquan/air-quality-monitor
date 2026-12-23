@@ -13,7 +13,11 @@ import {
   validateProductionCache,
   writeCacheAtomically
 } from './aqi-cache-contract.mjs';
-import { fetchOfficialAqiPayload, refreshAqiCache } from './fetch-aqi.mjs';
+import {
+  describeDuplicateCollapse,
+  fetchOfficialAqiPayload,
+  refreshAqiCache
+} from './fetch-aqi.mjs';
 
 const NOW = '2026-08-09T04:00:00.000Z';
 const temporaryDirectories = [];
@@ -166,14 +170,16 @@ describe('production AQI payload validation', () => {
     expect(partial.issues).toContain('Valid station coverage is below the required minimum of 80.');
   });
 
-  it('rejects duplicate station ids even when coverage and validity ratio pass', () => {
-    const records = makeRecords(84);
-    records[83].siteid = records[0].siteid;
+  it('rejects a reused station id whose rows disagree at the same publish time even when coverage and validity ratio pass', () => {
+    const records = makeRecords(85);
+    records[84].siteid = records[0].siteid;
 
     const validation = validateAqiPayload({ records }, { now: NOW });
 
     expect(validation.ok).toBe(false);
-    expect(validation.issues).toContain('Station siteid values must be unique (1 duplicate value).');
+    expect(validation.issues).toContain(
+      'Station rows with the same siteid and publish time carry conflicting values (1 station).'
+    );
   });
 
   it('rejects a station-rich payload that does not have nationwide county coverage', () => {
@@ -523,6 +529,212 @@ describe('production cache validator CLI', () => {
 
     expect(stderr).toBe('');
     expect(stdout).toContain('Validated 84/84 AQI records');
+  });
+});
+
+describe('duplicate station rows from the upstream feed', () => {
+  const CURRENT = '2026/08/09 11:00:00';
+  const PREVIOUS_HOUR = '2026/08/09 10:00:00';
+  const STALE = '2026/08/09 08:00:00';
+
+  function twoPublishTimes(count, olderTime = PREVIOUS_HOUR) {
+    const newer = makeRecords(count, { publishtime: CURRENT });
+    const older = makeRecords(count, { publishtime: olderTime }).map((record) => ({
+      ...record,
+      aqi: '499'
+    }));
+    return { newer, older };
+  }
+
+  it('collapses 84 stations x 2 publish times to the newest row per station', () => {
+    const { newer, older } = twoPublishTimes(84);
+
+    for (const records of [[...older, ...newer], [...newer, ...older]]) {
+      const validation = validateAqiPayload({ records }, { now: NOW });
+
+      expect(validation.ok).toBe(true);
+      expect(validation.totalRecords).toBe(84);
+      expect(validation.validRecordCount).toBe(84);
+      expect(validation.validRatio).toBe(1);
+      expect(validation.validRecords.every((record) => record.publishtime === CURRENT)).toBe(true);
+      expect(validation.validRecords.some((record) => record.aqi === '499')).toBe(false);
+      expect(validation.duplicateRows).toMatchObject({
+        stations: 84,
+        distinctPublishTimes: 2,
+        supersededRows: 84,
+        identicalRows: 0,
+        collapsedRows: 84,
+        conflictingStations: 0
+      });
+    }
+  });
+
+  it('does not count superseded rows that are already stale against the batch', () => {
+    const { newer, older } = twoPublishTimes(84, STALE);
+
+    const validation = validateAqiPayload({ records: [...older, ...newer] }, { now: NOW });
+
+    expect(validation.ok).toBe(true);
+    expect(validation.totalRecords).toBe(84);
+    expect(validation.validRatio).toBe(1);
+    expect(validation.issues.join(' ')).not.toContain('older than the freshness limit');
+
+    const cache = buildProductionCache({ records: [...older, ...newer] }, { now: NOW });
+    expect(cache.records).toHaveLength(84);
+    expect(cache.warnings).toEqual([]);
+  });
+
+  it('keeps one row when a station repeats with the same publish time and identical values', () => {
+    const records = [...makeRecords(84), ...makeOfficialSchemaRecords(84)];
+
+    const validation = validateAqiPayload({ records }, { now: NOW });
+
+    expect(validation.ok).toBe(true);
+    expect(validation.validRecordCount).toBe(84);
+    expect(validation.duplicateRows).toMatchObject({
+      stations: 84,
+      distinctPublishTimes: 1,
+      supersededRows: 0,
+      identicalRows: 84,
+      collapsedRows: 84
+    });
+  });
+
+  it('blocks rows that share a siteid and publish time but disagree on values', () => {
+    const records = makeRecords(84);
+    records.push({ ...records[0], aqi: '150' });
+
+    const validation = validateAqiPayload({ records }, { now: NOW });
+
+    expect(validation.ok).toBe(false);
+    expect(validation.issues).toContain(
+      'Station rows with the same siteid and publish time carry conflicting values (1 station).'
+    );
+    expect(() => buildProductionCache({ records }, { now: NOW })).toThrow(
+      'Duplicate siteid summary: 1 station had multiple rows across 1 distinct publish time'
+    );
+  });
+
+  it('still blocks a station whose duplicate rows cannot be ordered by publish time', () => {
+    const records = makeRecords(84);
+    records.push({ ...records[0], publishtime: 'not-a-time' });
+
+    const validation = validateAqiPayload({ records }, { now: NOW });
+
+    expect(validation.ok).toBe(false);
+    expect(validation.issues).toContain('Station siteid values must be unique (1 duplicate value).');
+    expect(validation.duplicateRows.unorderableStations).toBe(1);
+  });
+
+  it('still blocks insufficient station coverage after collapsing duplicates', () => {
+    const { newer, older } = twoPublishTimes(79);
+    const records = [...newer, ...older];
+
+    const validation = validateAqiPayload({ records }, { now: NOW });
+
+    expect(validation.ok).toBe(false);
+    expect(validation.totalRecords).toBe(79);
+    expect(validation.issues).toContain('Valid station coverage is below the required minimum of 80.');
+
+    let message = '';
+    try {
+      buildProductionCache({ records }, { now: NOW });
+    } catch (error) {
+      message = error.message;
+    }
+    expect(message).toContain('Valid station coverage is below the required minimum of 80.');
+    expect(message).toContain(
+      'Duplicate siteid summary: 79 stations had multiple rows across 2 distinct publish times; collapsed 79 superseded and 0 identical rows.'
+    );
+    expect(message).not.toContain('https://');
+    expect(message).not.toMatch(/api[_-]?key/i);
+  });
+
+  it('still blocks stale data when the newest row of every station is stale', () => {
+    const records = [
+      ...makeRecords(84, { publishtime: STALE }),
+      ...makeRecords(84, { publishtime: '2026/08/09 07:00:00' })
+    ];
+
+    const validation = validateAqiPayload({ records }, { now: NOW });
+
+    expect(validation.ok).toBe(false);
+    expect(validation.issues).toContain(
+      'Publish time is older than the freshness limit (84 records).'
+    );
+    expect(validation.issues).toContain(
+      'No station records are within the allowed publish-time window.'
+    );
+  });
+
+  it('keeps rejecting duplicate siteids inside an already-written production cache', () => {
+    const base = buildProductionCache({ records: makeRecords(84) }, { now: NOW });
+    const cache = {
+      ...base,
+      records: [...base.records, { ...base.records[0], publishtime: PREVIOUS_HOUR }]
+    };
+
+    const validation = validateProductionCache(cache, { now: NOW });
+
+    expect(validation.ok).toBe(false);
+    expect(validation.issues).toContain('Station siteid values must be unique (1 duplicate value).');
+    expect(validateProductionCache(cache, { now: NOW, duplicateStationRows: 'collapse-superseded' }).ok)
+      .toBe(false);
+  });
+
+  it('promotes a duplicated payload to a cache file without duplicate siteids', async () => {
+    const directory = await createTemporaryDirectory();
+    const outputPath = path.join(directory, 'aqi-latest.json');
+    const { newer, older } = twoPublishTimes(84);
+
+    const result = await promoteAqiPayload(
+      { records: [...older, ...newer] },
+      { outputPath, now: NOW }
+    );
+    const cache = JSON.parse(await readFile(outputPath, 'utf8'));
+    const siteIds = cache.records.map((record) => record.siteid);
+
+    expect(result.recordCount).toBe(84);
+    expect(result.duplicateRows.collapsedRows).toBe(84);
+    expect(new Set(siteIds).size).toBe(siteIds.length);
+    expect(validateProductionCache(cache, { now: NOW }).ok).toBe(true);
+    expect(describeDuplicateCollapse(result.duplicateRows)).toBe(
+      'Collapsed 84 older duplicate rows across 84 stations (2 distinct publish times).'
+    );
+  });
+
+  it('describes identical repeats separately and stays silent without duplicates', () => {
+    expect(
+      describeDuplicateCollapse({
+        stations: 3,
+        distinctPublishTimes: 2,
+        supersededRows: 2,
+        identicalRows: 1,
+        collapsedRows: 3
+      })
+    ).toBe(
+      'Collapsed 3 duplicate rows (2 older, 1 identical repeat) across 3 stations (2 distinct publish times).'
+    );
+    expect(describeDuplicateCollapse({ stations: 0, collapsedRows: 0 })).toBeNull();
+  });
+
+  it('refuses a cache file with duplicate siteids from the validator CLI', async () => {
+    const directory = await createTemporaryDirectory();
+    const cachePath = path.join(directory, 'aqi-latest.json');
+    const base = buildProductionCache({ records: makeRecords(84) }, { now: NOW });
+    const cache = { ...base, records: [...base.records, { ...base.records[1] }] };
+    await writeFile(cachePath, `${JSON.stringify(cache)}\n`, 'utf8');
+
+    const run = execFileAsync(
+      process.execPath,
+      [path.resolve('scripts/validate-aqi-cache.mjs'), cachePath, '--now', NOW],
+      { cwd: process.cwd() }
+    );
+
+    await expect(run).rejects.toMatchObject({
+      code: 1,
+      stderr: expect.stringContaining('Station siteid values must be unique (1 duplicate value).')
+    });
   });
 });
 

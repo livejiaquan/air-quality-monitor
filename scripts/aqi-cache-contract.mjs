@@ -103,6 +103,18 @@ export class AqiValidationError extends Error {
   }
 }
 
+/**
+ * Validates an AQI payload.
+ *
+ * duplicateStationRows controls what happens when one siteid appears more than once:
+ * - 'collapse-superseded' (default, used for the upstream feed): before any row is
+ *   validated or counted, keep only the row with the newest publish time per station
+ *   and drop identical repeats. Rows that share a siteid and the newest publish time
+ *   but disagree on values block the batch. Groups whose publish times cannot be
+ *   parsed are left untouched, so the uniqueness check below still blocks them.
+ * - 'reject': any repeated siteid blocks the batch. A written production cache must
+ *   already be unique, so validateProductionCache always uses this mode.
+ */
 export function validateAqiPayload(payload, options = {}) {
   const config = normalizeValidationOptions(options);
   const rows = extractRows(payload);
@@ -131,8 +143,23 @@ export function validateAqiPayload(payload, options = {}) {
     });
   }
 
-  for (const row of rows) {
-    const normalized = normalizeOfficialRecord(row);
+  // Collapse before per-row validation: a superseded row that is already stale must not
+  // be counted as an invalid record, or it would distort the valid ratio and the
+  // source-wide time-window check for a batch whose current rows are all fine.
+  const normalizedRows = rows.map(normalizeOfficialRecord);
+  const { entries, summary: duplicateRows } =
+    config.duplicateStationRows === 'collapse-superseded'
+      ? collapseDuplicateStationRows(normalizedRows)
+      : { entries: normalizedRows, summary: emptyDuplicateSummary() };
+
+  if (duplicateRows.conflictingStations > 0) {
+    const count = duplicateRows.conflictingStations;
+    const issue = `Station rows with the same siteid and publish time carry conflicting values (${count} ${count === 1 ? 'station' : 'stations'}).`;
+    issues.push(issue);
+    blockingIssues.push(issue);
+  }
+
+  for (const normalized of entries) {
     const result = validateRow(normalized.record, config);
     if (normalized.hasConflict) {
       result.ok = false;
@@ -178,7 +205,7 @@ export function validateAqiPayload(payload, options = {}) {
     blockingIssues.push(issue);
   }
 
-  const totalRecords = rows.length;
+  const totalRecords = entries.length;
   const validRatio = totalRecords === 0 ? 0 : validRecords.length / totalRecords;
   const sourceWideTimeWindowFailure =
     totalRecords > 0 && timeWindowOnlyInvalidRecords === totalRecords;
@@ -209,17 +236,28 @@ export function validateAqiPayload(payload, options = {}) {
     blockingIssues.push(issue);
   }
 
+  // Informational only: it never blocks, but it is part of the error message when
+  // something else does, so a failed run shows what the upstream feed looked like.
+  if (duplicateRows.stations > 0) {
+    issues.push(describeDuplicateSummary(duplicateRows));
+  }
+
   return buildValidationResult({
     issues,
     blockingIssues,
     totalRecords,
     validRecords,
     validRatio,
-    newestPublishTimeMs
+    newestPublishTimeMs,
+    duplicateRows
   });
 }
 
 export function buildProductionCache(payload, options = {}) {
+  return buildValidatedProductionCache(payload, options).cache;
+}
+
+function buildValidatedProductionCache(payload, options) {
   const validation = validateAqiPayload(payload, options);
   if (!validation.ok) throw new AqiValidationError(validation.issues);
 
@@ -241,7 +279,7 @@ export function buildProductionCache(payload, options = {}) {
 
   const cacheValidation = validateProductionCache(cache, options);
   if (!cacheValidation.ok) throw new AqiValidationError(cacheValidation.issues);
-  return cache;
+  return { cache, validation };
 }
 
 export function validateProductionCache(cache, options = {}) {
@@ -305,7 +343,7 @@ export function validateProductionCache(cache, options = {}) {
 
   const validation = validateAqiPayload(
     { source: cache.source, records: cache.records },
-    options
+    { ...options, duplicateStationRows: 'reject' }
   );
 
   if (validation.validRecordCount !== validation.totalRecords) {
@@ -333,7 +371,7 @@ export async function promoteAqiPayload(payload, options = {}) {
     throw new Error('AQI cache output path is required.');
   }
 
-  const cache = buildProductionCache(payload, options);
+  const { cache, validation } = buildValidatedProductionCache(payload, options);
   const existingCache = await readExistingCache(outputPath);
   assertPublishTimesDoNotRegress(cache, existingCache);
   await writeCacheAtomically(cache, outputPath, { ...options, renameFile });
@@ -341,8 +379,99 @@ export async function promoteAqiPayload(payload, options = {}) {
   return {
     cache,
     outputPath,
-    recordCount: cache.records.length
+    recordCount: cache.records.length,
+    duplicateRows: validation.duplicateRows
   };
+}
+
+function emptyDuplicateSummary() {
+  return {
+    stations: 0,
+    distinctPublishTimes: 0,
+    supersededRows: 0,
+    identicalRows: 0,
+    collapsedRows: 0,
+    conflictingStations: 0,
+    unorderableStations: 0
+  };
+}
+
+function collapseDuplicateStationRows(normalizedRows) {
+  const summary = emptyDuplicateSummary();
+  const rowIndexesBySiteId = new Map();
+  normalizedRows.forEach((normalized, index) => {
+    const siteId = getNonEmptyString(normalized.record, 'siteid');
+    if (!siteId) return;
+    const indexes = rowIndexesBySiteId.get(siteId);
+    if (indexes) indexes.push(index);
+    else rowIndexesBySiteId.set(siteId, [index]);
+  });
+
+  const droppedIndexes = new Set();
+  const duplicatePublishTimes = new Set();
+  for (const indexes of rowIndexesBySiteId.values()) {
+    if (indexes.length < 2) continue;
+    summary.stations += 1;
+
+    const publishTimes = indexes.map((index) =>
+      parseTaiwanPublishTime(getNonEmptyString(normalizedRows[index].record, 'publishtime'))
+    );
+    for (const publishTimeMs of publishTimes) {
+      if (publishTimeMs !== null) duplicatePublishTimes.add(publishTimeMs);
+    }
+    if (publishTimes.some((publishTimeMs) => publishTimeMs === null)) {
+      summary.unorderableStations += 1;
+      continue;
+    }
+
+    const newestMs = Math.max(...publishTimes);
+    const newestIndexes = indexes.filter((_, position) => publishTimes[position] === newestMs);
+    const newestFingerprints = new Set(
+      newestIndexes.map((index) => fingerprintNormalizedRow(normalizedRows[index]))
+    );
+    const conflicting = newestFingerprints.size > 1;
+    if (conflicting) summary.conflictingStations += 1;
+
+    const [keptIndex] = newestIndexes;
+    indexes.forEach((index, position) => {
+      if (index === keptIndex) return;
+      droppedIndexes.add(index);
+      if (publishTimes[position] < newestMs) summary.supersededRows += 1;
+      else if (!conflicting) summary.identicalRows += 1;
+    });
+  }
+
+  summary.distinctPublishTimes = duplicatePublishTimes.size;
+  summary.collapsedRows = summary.supersededRows + summary.identicalRows;
+  return {
+    entries: normalizedRows.filter((_, index) => !droppedIndexes.has(index)),
+    summary
+  };
+}
+
+function fingerprintNormalizedRow({ record, hasConflict }) {
+  return JSON.stringify([
+    hasConflict,
+    SAFE_RECORD_FIELDS.map((field) => {
+      if (!Object.hasOwn(record, field)) return null;
+      const value = record[field];
+      return [typeof value === 'string' ? value.trim() : value];
+    })
+  ]);
+}
+
+function describeDuplicateSummary(summary) {
+  const plural = (count, singular, pluralWord) => `${count} ${count === 1 ? singular : pluralWord}`;
+  const parts = [
+    `Duplicate siteid summary: ${plural(summary.stations, 'station', 'stations')} had multiple rows across ${plural(summary.distinctPublishTimes, 'distinct publish time', 'distinct publish times')}; collapsed ${summary.supersededRows} superseded and ${summary.identicalRows} identical rows.`
+  ];
+  if (summary.conflictingStations > 0) {
+    parts.push(`${plural(summary.conflictingStations, 'station', 'stations')} had conflicting rows at the same publish time.`);
+  }
+  if (summary.unorderableStations > 0) {
+    parts.push(`${plural(summary.unorderableStations, 'station', 'stations')} had duplicate rows without a valid publish time.`);
+  }
+  return parts.join(' ');
 }
 
 async function readExistingCache(outputPath) {
@@ -563,8 +692,13 @@ function normalizeValidationOptions(options) {
     maxAgeHours: options.maxAgeHours ?? DEFAULT_VALIDATION_OPTIONS.maxAgeHours,
     futureToleranceMinutes:
       options.futureToleranceMinutes ?? DEFAULT_VALIDATION_OPTIONS.futureToleranceMinutes,
-    nowMs: toDate(options.now ?? new Date(), 'Validation now').getTime()
+    nowMs: toDate(options.now ?? new Date(), 'Validation now').getTime(),
+    duplicateStationRows: options.duplicateStationRows ?? 'collapse-superseded'
   };
+
+  if (!['collapse-superseded', 'reject'].includes(config.duplicateStationRows)) {
+    throw new Error("duplicateStationRows must be 'collapse-superseded' or 'reject'.");
+  }
 
   if (!Number.isInteger(config.minRecords) || config.minRecords < 1) {
     throw new Error('minRecords must be a positive integer.');
@@ -608,7 +742,8 @@ function buildValidationResult({
   totalRecords,
   validRecords,
   validRatio = 0,
-  newestPublishTimeMs
+  newestPublishTimeMs,
+  duplicateRows = emptyDuplicateSummary()
 }) {
   return {
     ok: blockingIssues.length === 0,
@@ -618,7 +753,8 @@ function buildValidationResult({
     validRatio,
     validRecords,
     newestPublishTime:
-      newestPublishTimeMs === null ? null : new Date(newestPublishTimeMs).toISOString()
+      newestPublishTimeMs === null ? null : new Date(newestPublishTimeMs).toISOString(),
+    duplicateRows
   };
 }
 
